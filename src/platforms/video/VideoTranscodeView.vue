@@ -36,34 +36,40 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
 import { useRoute } from 'vue-router'
-import http from '@shared/api/request'
+import * as videoApi from '@/services/video.service'
+import type { VideoFile, TranscodeTask } from '@shared/types'
 
 const route = useRoute()
 const loading = ref(false)
-const detail = reactive<Record<string, any>>({})
-const tasks = ref<any[]>([])
+const detail = reactive<Partial<VideoFile>>({})
+const tasks = ref<TranscodeTask[]>([])
 const dialogVisible = ref(false)
 const form = reactive({ targetFormat: 'mp4' })
 const formats = ['mp4', 'avi', 'mov', 'mkv', 'webm']
 
-function statusText(s: number) { return ['待转码','转码中','已完成','失败'][s]||'未知' }
+function statusText(s: number | undefined) { return ['待转码','转码中','已完成','失败'][s ?? 0]||'未知' }
 function taskStatusType(s: number) { return ['info','warning','success','danger'][s]||'info' }
 function taskStatusText(s: number) { return ['排队中','转码中','已完成','失败'][s]||'未知' }
 
 async function fetchDetail() {
   loading.value = true
   try {
-    const d = await http.get(`/api/video/file/${route.params.id}`)
+    const vid = route.params.id as string
+    const d = await videoApi.fetchVideoDetail(vid)
     Object.assign(detail, d)
-    const t = await http.get(`/api/video/file/transcode/${route.params.id}`)
-    tasks.value = t.list || []
+    const t = await videoApi.fetchTranscodeTasks(vid)
+    tasks.value = t
   } catch { } finally { loading.value = false }
 }
 fetchDetail()
 
 async function handleAdd() { form.targetFormat = 'mp4'; dialogVisible.value = true }
 async function handleSave() {
-  await http.post('/api/video/file/transcode', { fileId: route.params.id, targetFormat: form.targetFormat, outputPath: '' })
+  await videoApi.createTranscodeTask({
+    fileId: route.params.id as string,
+    targetFormat: form.targetFormat,
+    outputPath: '',
+  })
   ElMessage.success('创建成功'); dialogVisible.value = false; fetchDetail()
 }
 </script>

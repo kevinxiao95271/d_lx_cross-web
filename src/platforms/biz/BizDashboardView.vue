@@ -2,40 +2,38 @@
   <div>
     <h3>业绩看板</h3>
     <el-row :gutter="16" style="margin-bottom:16px">
-      <el-col :span="8"><el-card><div class="stat"><p class="stat-num">¥{{ overview.total?.toFixed(2) || 0 }}</p><p>总业绩额</p></div></el-card></el-col>
-      <el-col :span="8"><el-card><div class="stat"><p class="stat-num">¥{{ overview.monthTotal?.toFixed(2) || 0 }}</p><p>本月业绩</p></div></el-card></el-col>
+      <el-col :span="8"><el-card><div class="stat"><p class="stat-num">¥{{ fmt(overview.total) }}</p><p>总业绩额</p></div></el-card></el-col>
+      <el-col :span="8"><el-card><div class="stat"><p class="stat-num">¥{{ fmt(overview.monthTotal) }}</p><p>本月业绩</p></div></el-card></el-col>
       <el-col :span="8"><el-card><div class="stat"><p class="stat-num">{{ overview.cnt || 0 }}</p><p>业绩笔数</p></div></el-card></el-col>
     </el-row>
     <el-row :gutter="16">
-      <el-col :span="12">
-        <el-card><div id="trendChart" style="height:300px" /></el-card>
-      </el-col>
-      <el-col :span="12">
-        <el-card><div id="distChart" style="height:300px" /></el-card>
-      </el-col>
+      <el-col :span="12"><el-card><div id="trendChart" style="height:300px" /></el-card></el-col>
+      <el-col :span="12"><el-card><div id="distChart" style="height:300px" /></el-card></el-col>
     </el-row>
   </div>
 </template>
 
 <script setup lang="ts">
-import { reactive, onMounted, nextTick } from 'vue'
-import http from '@shared/api/request'
+import { reactive, ref, onMounted, nextTick } from 'vue'
+import * as bizApi from '@/services/biz.service'
+import type { PerformanceOverview, TrendItem, DistributionItem } from '@shared/types'
 import * as echarts from 'echarts'
 
-const overview = reactive<Record<string, any>>({})
-const trend = ref<any[]>([])
-const distribution = ref<any[]>([])
+const overview = reactive<PerformanceOverview>({ total: 0, monthTotal: 0, cnt: 0 })
+const trend = ref<TrendItem[]>([])
+const distribution = ref<DistributionItem[]>([])
+const fmt = (n: number | undefined) => (n ?? 0).toFixed(2)
 
 onMounted(async () => {
   try {
     const [o, t, d] = await Promise.all([
-      http.get('/api/biz/performance/overview'),
-      http.get('/api/biz/performance/trend?period=month'),
-      http.get('/api/biz/performance/distribution?dimension=category'),
+      bizApi.fetchPerformanceOverview(),
+      bizApi.fetchPerformanceTrend(),
+      bizApi.fetchPerformanceDistribution(),
     ])
-    Object.assign(overview, o as any)
-    trend.value = (t as any) || []
-    distribution.value = (d as any) || []
+    Object.assign(overview, o)
+    trend.value = t
+    distribution.value = d
 
     await nextTick()
     renderTrend()
@@ -49,9 +47,9 @@ function renderTrend() {
   const chart = echarts.init(dom)
   chart.setOption({
     tooltip: { trigger: 'axis' },
-    xAxis: { type: 'category', data: trend.value.map((i: any) => i.label) },
+    xAxis: { type: 'category', data: trend.value.map(i => i.label) },
     yAxis: { type: 'value' },
-    series: [{ name: '业绩', type: 'line', data: trend.value.map((i: any) => i.value), areaStyle: {} }],
+    series: [{ name: '业绩', type: 'line', data: trend.value.map(i => i.value), areaStyle: {} }],
   })
 }
 
@@ -61,11 +59,7 @@ function renderDist() {
   const chart = echarts.init(dom)
   chart.setOption({
     tooltip: { trigger: 'item' },
-    series: [{
-      type: 'pie',
-      radius: ['40%', '70%'],
-      data: distribution.value.map((i: any) => ({ name: i.label || i.name, value: i.value })),
-    }],
+    series: [{ type: 'pie', radius: ['40%', '70%'], data: distribution.value.map(i => ({ name: i.label || i.name, value: i.value })) }],
   })
 }
 </script>

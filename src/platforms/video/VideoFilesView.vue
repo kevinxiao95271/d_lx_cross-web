@@ -7,12 +7,12 @@
       <el-table-column prop="fileSize" label="大小" width="100" />
       <el-table-column prop="format" label="格式" width="80" />
       <el-table-column prop="status" label="状态" width="80">
-        <template #default="{ row }"><el-tag :type="row.status===1?'success':'info'" size="small">{{ row.status===1?'已完成':'未转码' }}</el-tag></template>
+        <template #default="{ row }"><el-tag :type="(row as VideoFile).status===1?'success':'info'" size="small">{{ (row as VideoFile).status===1?'已完成':'未转码' }}</el-tag></template>
       </el-table-column>
       <el-table-column label="操作" width="140" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" size="small" @click="$router.push(`/video/files/${row.id}`)">转码</el-button>
-          <el-popconfirm title="确定删除?" @confirm="handleDelete(row)"><template #reference><el-button link type="danger" size="small">删除</el-button></template></el-popconfirm>
+          <el-button link type="primary" size="small" @click="$router.push(`/video/files/${(row as VideoFile).id}`)">转码</el-button>
+          <el-popconfirm title="确定删除?" @confirm="handleDelete(row as VideoFile)"><template #reference><el-button link type="danger" size="small">删除</el-button></template></el-popconfirm>
         </template>
       </el-table-column>
     </el-table>
@@ -29,21 +29,32 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
 import { RefreshRight } from '@element-plus/icons-vue'
-import http from '@shared/api/request'
+import * as videoApi from '@/services/video.service'
+import type { VideoFile } from '@shared/types'
 
 const loading = ref(false)
-const list = ref<any[]>([])
+const list = ref<VideoFile[]>([])
 const total = ref(0)
 const page = ref(1)
 const dialogVisible = ref(false)
 const form = reactive({ fileName: '' })
 
-function formatSize(bytes: number) { if (!bytes) return '0 B'; let i = 0, s = bytes; while (s >= 1024 && i < 3) { s /= 1024; i++ } return s.toFixed(1) + ' ' + ['B','KB','MB','GB'][i] }
-
-async function fetchList() { loading.value = true; try { const data = await http.get(`/api/video/file/page?page=${page.value}&size=10`); list.value = data.list; total.value = data.total } catch { } finally { loading.value = false } }
+async function fetchList() {
+  loading.value = true
+  try {
+    const data = await videoApi.fetchVideoFiles(page.value)
+    list.value = data.list; total.value = data.total
+  } catch { } finally { loading.value = false }
+}
 fetchList()
 
 function handleAdd() { form.fileName = ''; dialogVisible.value = true }
-async function handleSave() { await http.post('/api/video/file', form); ElMessage.success('创建成功'); dialogVisible.value = false; fetchList() }
-async function handleDelete(row: any) { await http.delete(`/api/video/file/${row.id}`); ElMessage.success('删除成功'); fetchList() }
+async function handleSave() {
+  await videoApi.createVideoFile(form)
+  ElMessage.success('创建成功'); dialogVisible.value = false; fetchList()
+}
+async function handleDelete(row: VideoFile) {
+  await videoApi.deleteVideoFile(row.id)
+  ElMessage.success('删除成功'); fetchList()
+}
 </script>

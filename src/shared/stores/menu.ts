@@ -1,15 +1,14 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import http from '@shared/api/request'
+import { fetchMenuTree } from '@/services/menu.service'
 import type { MenuNode } from '@shared/types'
 
 export const useMenuStore = defineStore('menu', () => {
   const menuTree = ref<MenuNode[]>([])
 
-  async function fetchMenuTree() {
-    const data = await http.get('/api/sys/menu/tree')
-    menuTree.value = data || []
+  async function loadMenuTree() {
+    menuTree.value = await fetchMenuTree()
   }
 
-  return { menuTree, fetchMenuTree }
+  return { menuTree, fetchMenuTree: loadMenuTree }
 })

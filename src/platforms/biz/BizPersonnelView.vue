@@ -9,7 +9,7 @@
       <el-table-column prop="phone" label="手机号" width="130" />
       <el-table-column label="操作" width="120" fixed="right">
         <template #default="{ row }">
-          <el-popconfirm title="确定删除?" @confirm="handleDelete(row)"><template #reference><el-button link type="danger" size="small">删除</el-button></template></el-popconfirm>
+          <el-popconfirm title="确定删除?" @confirm="handleDelete(row as Personnel)"><template #reference><el-button link type="danger" size="small">删除</el-button></template></el-popconfirm>
         </template>
       </el-table-column>
     </el-table>
@@ -20,15 +20,25 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { RefreshRight } from '@element-plus/icons-vue'
-import http from '@shared/api/request'
+import * as bizApi from '@/services/biz.service'
+import type { Personnel } from '@shared/types'
 
 const loading = ref(false)
-const list = ref<any[]>([])
+const list = ref<Personnel[]>([])
 const total = ref(0)
 const page = ref(1)
 
-async function fetchList() { loading.value = true; try { const data = await http.get(`/api/biz/personnel/page?page=${page.value}&size=10`); list.value = data.list; total.value = data.total } catch { } finally { loading.value = false } }
+async function fetchList() {
+  loading.value = true
+  try {
+    const data = await bizApi.fetchPersonnelList(page.value)
+    list.value = data.list; total.value = data.total
+  } catch { } finally { loading.value = false }
+}
 fetchList()
 function handleAdd() { ElMessage.info('新增人员功能开发中') }
-async function handleDelete(row: any) { await http.delete(`/api/biz/personnel/${row.id}`); ElMessage.success('删除成功'); fetchList() }
+async function handleDelete(row: Personnel) {
+  await bizApi.deletePersonnel(row.id)
+  ElMessage.success('删除成功'); fetchList()
+}
 </script>

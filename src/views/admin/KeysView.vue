@@ -7,12 +7,12 @@
       <el-table-column prop="appSecret" label="App Secret" min-width="220" />
       <el-table-column prop="appName" label="应用名称" width="150" />
       <el-table-column prop="status" label="状态" width="80">
-        <template #default="{ row }"><el-tag :type="row.status===1?'success':'danger'" size="small">{{ row.status===1?'启用':'停用' }}</el-tag></template>
+        <template #default="{ row }"><el-tag :type="(row as ApiKey).status===1?'success':'danger'" size="small">{{ (row as ApiKey).status===1?'启用':'停用' }}</el-tag></template>
       </el-table-column>
       <el-table-column label="操作" width="160" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" size="small" @click="handleEdit(row)">编辑</el-button>
-          <el-popconfirm title="确定删除?" @confirm="handleDelete(row)"><template #reference><el-button link type="danger" size="small">删除</el-button></template></el-popconfirm>
+          <el-button link type="primary" size="small" @click="handleEdit(row as ApiKey)">编辑</el-button>
+          <el-popconfirm title="确定删除?" @confirm="handleDelete(row as ApiKey)"><template #reference><el-button link type="danger" size="small">删除</el-button></template></el-popconfirm>
         </template>
       </el-table-column>
     </el-table>
@@ -29,30 +29,33 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
 import { RefreshRight } from '@element-plus/icons-vue'
-import http from '@shared/api/request'
+import * as sysApi from '@/services/sys.service'
+import type { ApiKey, ApiKeyForm } from '@shared/types'
 
 const loading = ref(false)
-const list = ref<any[]>([])
+const list = ref<ApiKey[]>([])
 const total = ref(0)
 const page = ref(1)
 const dialogVisible = ref(false)
-const editForm = reactive<Record<string, any>>({})
+const editForm = reactive<ApiKeyForm>({ id: undefined, appName: '' })
 
 async function fetchList() {
   loading.value = true
   try {
-    const data = await http.get(`/api/key/page?page=${page.value}&size=10`)
-    list.value = data.list
-    total.value = data.total
+    const data = await sysApi.fetchApiKeys(page.value)
+    list.value = data.list; total.value = data.total
   } catch { } finally { loading.value = false }
 }
 fetchList()
 
 function handleAdd() { Object.assign(editForm, { id: undefined, appName: '' }); dialogVisible.value = true }
-function handleEdit(row: any) { Object.assign(editForm, { ...row }); dialogVisible.value = true }
+function handleEdit(row: ApiKey) { Object.assign(editForm, { ...row }); dialogVisible.value = true }
 async function handleSave() {
-  await http.put(`/api/key/${editForm.id}`, editForm)
+  await sysApi.updateApiKey(editForm.id!, editForm)
   ElMessage.success('保存成功'); dialogVisible.value = false; fetchList()
 }
-async function handleDelete(row: any) { await http.delete(`/api/key/${row.id}`); ElMessage.success('删除成功'); fetchList() }
+async function handleDelete(row: ApiKey) {
+  await sysApi.deleteApiKey(row.id)
+  ElMessage.success('删除成功'); fetchList()
+}
 </script>

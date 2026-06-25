@@ -11,9 +11,9 @@
       <el-table-column prop="expireDate" label="到期日期" width="120" />
       <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" size="small" @click="handleEdit(row)">编辑</el-button>
-          <el-button link type="info" size="small" @click="handleAttachments(row)">附件</el-button>
-          <el-popconfirm title="确定删除?" @confirm="handleDelete(row)"><template #reference><el-button link type="danger" size="small">删除</el-button></template></el-popconfirm>
+          <el-button link type="primary" size="small" @click="handleEdit(row as CertRecord)">编辑</el-button>
+          <el-button link type="info" size="small" @click="handleAttachments(row as CertRecord)">附件</el-button>
+          <el-popconfirm title="确定删除?" @confirm="handleDelete(row as CertRecord)"><template #reference><el-button link type="danger" size="small">删除</el-button></template></el-popconfirm>
         </template>
       </el-table-column>
     </el-table>
@@ -35,7 +35,7 @@
         <el-table-column prop="fileName" label="文件名" min-width="150" />
         <el-table-column prop="fileSize" label="大小" width="100" />
         <el-table-column label="操作" width="80">
-          <template #default="{ row }"><el-popconfirm title="确定删除?" @confirm="handleAttDelete(row)"><template #reference><el-button link type="danger" size="small">删除</el-button></template></el-popconfirm></template>
+          <template #default="{ row }"><el-popconfirm title="确定删除?" @confirm="handleAttDelete(row as CertAttachment)"><template #reference><el-button link type="danger" size="small">删除</el-button></template></el-popconfirm></template>
         </el-table-column>
       </el-table>
     </el-dialog>
@@ -45,27 +45,48 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
 import { RefreshRight } from '@element-plus/icons-vue'
-import http from '@shared/api/request'
+import * as certApi from '@/services/cert.service'
+import type { CertRecord, CertType, CertAttachment } from '@shared/types'
 
 const loading = ref(false)
-const list = ref<any[]>([])
+const list = ref<CertRecord[]>([])
 const total = ref(0)
 const page = ref(1)
 const dialogVisible = ref(false)
-const form = reactive<Record<string, any>>({})
-const types = ref<any[]>([])
+const form = reactive<{ certName: string; certNo: string; certType: string; holder?: string; issueDate?: string; expireDate?: string }>({ certName: '', certNo: '', certType: '' })
+const types = ref<CertType[]>([])
 const attVisible = ref(false)
-const attachments = ref<any[]>([])
-const currentCert = ref<any>({})
+const attachments = ref<CertAttachment[]>([])
+const currentCert = ref<CertRecord>({} as CertRecord)
 
-async function fetchList() { loading.value = true; try { const data = await http.get(`/api/cert/record/page?page=${page.value}&size=10`); list.value = data.list; total.value = data.total } catch { } finally { loading.value = false } }
-async function loadTypes() { const data = await http.get('/api/cert/type/list'); types.value = data || [] }
+async function fetchList() {
+  loading.value = true
+  try {
+    const data = await certApi.fetchCertRecords(page.value)
+    list.value = data.list; total.value = data.total
+  } catch { } finally { loading.value = false }
+}
+async function loadTypes() { types.value = await certApi.fetchCertTypes() }
 fetchList(); loadTypes()
 
 function handleAdd() { dialogVisible.value = true }
-async function handleSave() { await http.post('/api/cert/record', form); ElMessage.success('创建成功'); dialogVisible.value = false; fetchList() }
-function handleEdit(row: any) { ElMessage.info(`编辑证照: ${row.certName}`) }
-async function handleDelete(row: any) { await http.delete(`/api/cert/record/${row.id}`); ElMessage.success('删除成功'); fetchList() }
-async function handleAttachments(row: any) { currentCert.value = row; const data = await http.get(`/api/cert/record/attachment/list?certId=${row.id}`); attachments.value = data || []; attVisible.value = true }
-async function handleAttDelete(row: any) { await http.delete(`/api/cert/record/attachment/${row.id}`); ElMessage.success('删除成功'); const data = await http.get(`/api/cert/record/attachment/list?certId=${currentCert.value.id}`); attachments.value = data || [] }
+async function handleSave() {
+  await certApi.createCertRecord(form)
+  ElMessage.success('创建成功'); dialogVisible.value = false; fetchList()
+}
+function handleEdit(row: CertRecord) { ElMessage.info(`编辑证照: ${row.certName}`) }
+async function handleDelete(row: CertRecord) {
+  await certApi.deleteCertRecord(row.id)
+  ElMessage.success('删除成功'); fetchList()
+}
+async function handleAttachments(row: CertRecord) {
+  currentCert.value = row
+  attachments.value = await certApi.fetchCertAttachments(row.id)
+  attVisible.value = true
+}
+async function handleAttDelete(row: CertAttachment) {
+  await certApi.deleteCertAttachment(row.id)
+  ElMessage.success('删除成功')
+  attachments.value = await certApi.fetchCertAttachments(currentCert.value.id)
+}
 </script>

@@ -15,19 +15,19 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { RefreshRight } from '@element-plus/icons-vue'
-import http from '@shared/api/request'
+import { fetchFiles } from '@/services/sys.service'
+import type { SysFile } from '@shared/types'
 
 const loading = ref(false)
-const list = ref<any[]>([])
+const list = ref<SysFile[]>([])
 const total = ref(0)
 const page = ref(1)
 
 async function fetchList() {
   loading.value = true
   try {
-    const data = await http.get(`/api/sys/file/page?page=${page.value}&size=10`)
-    list.value = data.list
-    total.value = data.total
+    const data = await fetchFiles(page.value)
+    list.value = data.list; total.value = data.total
   } catch { } finally { loading.value = false }
 }
 fetchList()

@@ -6,13 +6,11 @@
       <el-table-column prop="title" label="文章标题" min-width="200" />
       <el-table-column prop="siteName" label="所属网站" width="120" />
       <el-table-column prop="status" label="状态" width="80">
-        <template #default="{ row }"><el-tag :type="row.status===1?'success':'info'" size="small">{{ row.status===1?'已发布':'草稿' }}</el-tag></template>
+        <template #default="{ row }"><el-tag :type="(row as WebsiteArticle).status===1?'success':'info'" size="small">{{ (row as WebsiteArticle).status===1?'已发布':'草稿' }}</el-tag></template>
       </el-table-column>
       <el-table-column prop="createTime" label="创建时间" width="170" />
       <el-table-column label="操作" width="100" fixed="right">
-        <template #default="{ row }">
-          <el-popconfirm title="确定删除?" @confirm="handleDelete(row)"><template #reference><el-button link type="danger" size="small">删除</el-button></template></el-popconfirm>
-        </template>
+        <template #default="{ row }"><el-popconfirm title="确定删除?" @confirm="handleDelete(row as WebsiteArticle)"><template #reference><el-button link type="danger" size="small">删除</el-button></template></el-popconfirm></template>
       </el-table-column>
     </el-table>
     <el-pagination v-model:current-page="page" :total="total" layout="total, prev, pager, next" @current-change="fetchList" style="margin-top:16px;justify-content:flex-end" />
@@ -30,21 +28,34 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
 import { RefreshRight } from '@element-plus/icons-vue'
-import http from '@shared/api/request'
+import * as wsApi from '@/services/website.service'
+import type { WebsiteArticle, WebsiteSite } from '@shared/types'
 
 const loading = ref(false)
-const list = ref<any[]>([])
+const list = ref<WebsiteArticle[]>([])
 const total = ref(0)
 const page = ref(1)
 const dialogVisible = ref(false)
-const form = reactive<Record<string, any>>({})
-const sites = ref<any[]>([])
+const form = reactive<{ title: string; siteId?: number; content?: string }>({ title: '' })
+const sites = ref<WebsiteSite[]>([])
 
-async function fetchList() { loading.value = true; try { const data = await http.get(`/api/website/article/page?page=${page.value}&size=10`); list.value = data.list; total.value = data.total } catch { } finally { loading.value = false } }
-async function loadSites() { const data = await http.get('/api/website/site/page?page=1&size=100'); sites.value = data.list || [] }
+async function fetchList() {
+  loading.value = true
+  try {
+    const data = await wsApi.fetchWebsiteArticles(page.value)
+    list.value = data.list; total.value = data.total
+  } catch { } finally { loading.value = false }
+}
+async function loadSites() { const d = await wsApi.fetchWebsiteSitesAll(); sites.value = d.list }
 fetchList(); loadSites()
 
-function handleAdd() { dialogVisible.value = true }
-async function handleSave() { await http.post('/api/website/article', form); ElMessage.success('创建成功'); dialogVisible.value = false; fetchList() }
-async function handleDelete(row: any) { await http.delete(`/api/website/article/${row.id}`); ElMessage.success('删除成功'); fetchList() }
+function handleAdd() { form.title = ''; form.siteId = undefined; form.content = ''; dialogVisible.value = true }
+async function handleSave() {
+  await wsApi.createWebsiteArticle(form)
+  ElMessage.success('创建成功'); dialogVisible.value = false; fetchList()
+}
+async function handleDelete(row: WebsiteArticle) {
+  await wsApi.deleteWebsiteArticle(row.id)
+  ElMessage.success('删除成功'); fetchList()
+}
 </script>

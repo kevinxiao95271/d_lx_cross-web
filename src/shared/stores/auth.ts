@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import http from '@shared/api/request'
 import router from '@/router'
+import * as authService from '@/services/auth.service'
 import type { UserInfo, LoginResult } from '@shared/types'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -16,15 +16,13 @@ export const useAuthStore = defineStore('auth', () => {
   const isSuperAdmin = computed(() => roles.value.includes('super_admin'))
 
   async function fetchUserInfo() {
-    const data = await http.get('/api/sys/user/current')
-    userInfo.value = data as any
-    roles.value = (data as any).roles || []
-    permissions.value = (data as any).permissions || []
+    userInfo.value = await authService.fetchCurrentUser()
+    roles.value = userInfo.value?.roles || []
+    permissions.value = userInfo.value?.permissions || []
   }
 
   async function login(account: string, password: string) {
-    const data = await http.post('/api/sys/user/login', { account, password })
-    const result: LoginResult = data as any
+    const result: LoginResult = await authService.login(account, password)
     token.value = result.token
     userId.value = result.userId
     username.value = result.username

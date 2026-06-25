@@ -7,13 +7,13 @@
       <el-table-column prop="domain" label="域名" min-width="180" />
       <el-table-column prop="themeName" label="主题" width="120" />
       <el-table-column prop="status" label="状态" width="80">
-        <template #default="{ row }"><el-tag :type="row.status===1?'success':'info'" size="small">{{ row.status===1?'已发布':'草稿' }}</el-tag></template>
+        <template #default="{ row }"><el-tag :type="(row as WebsiteSite).status===1?'success':'info'" size="small">{{ (row as WebsiteSite).status===1?'已发布':'草稿' }}</el-tag></template>
       </el-table-column>
       <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" size="small" @click="$router.push(`/website/sites/${row.id}/pages`)">页面</el-button>
-          <el-button link type="success" size="small" @click="$router.push(`/website/sites/${row.id}/articles`)">文章</el-button>
-          <el-popconfirm title="确定删除?" @confirm="handleDelete(row)"><template #reference><el-button link type="danger" size="small">删除</el-button></template></el-popconfirm>
+          <el-button link type="primary" size="small" @click="$router.push(`/website/sites/${(row as WebsiteSite).id}/pages`)">页面</el-button>
+          <el-button link type="success" size="small" @click="$router.push(`/website/sites/${(row as WebsiteSite).id}/articles`)">文章</el-button>
+          <el-popconfirm title="确定删除?" @confirm="handleDelete(row as WebsiteSite)"><template #reference><el-button link type="danger" size="small">删除</el-button></template></el-popconfirm>
         </template>
       </el-table-column>
     </el-table>
@@ -32,21 +32,34 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
 import { RefreshRight } from '@element-plus/icons-vue'
-import http from '@shared/api/request'
+import * as wsApi from '@/services/website.service'
+import type { WebsiteSite, WebsiteTheme } from '@shared/types'
 
 const loading = ref(false)
-const list = ref<any[]>([])
+const list = ref<WebsiteSite[]>([])
 const total = ref(0)
 const page = ref(1)
 const dialogVisible = ref(false)
-const form = reactive<Record<string, any>>({})
-const themes = ref<any[]>([])
+const form = reactive<{ siteName: string; domain: string; themeId?: number }>({ siteName: '', domain: '' })
+const themes = ref<WebsiteTheme[]>([])
 
-async function fetchList() { loading.value = true; try { const data = await http.get(`/api/website/site/page?page=${page.value}&size=10`); list.value = data.list; total.value = data.total } catch { } finally { loading.value = false } }
-async function loadThemes() { const data = await http.get('/api/website/theme/list'); themes.value = data || [] }
+async function fetchList() {
+  loading.value = true
+  try {
+    const data = await wsApi.fetchWebsiteSites(page.value)
+    list.value = data.list; total.value = data.total
+  } catch { } finally { loading.value = false }
+}
+async function loadThemes() { themes.value = await wsApi.fetchWebsiteThemes() }
 fetchList(); loadThemes()
 
-function handleAdd() { form.siteName = ''; dialogVisible.value = true }
-async function handleSave() { await http.post('/api/website/site', form); ElMessage.success('创建成功'); dialogVisible.value = false; fetchList() }
-async function handleDelete(row: any) { await http.delete(`/api/website/site/${row.id}`); ElMessage.success('删除成功'); fetchList() }
+function handleAdd() { form.siteName = ''; form.domain = ''; dialogVisible.value = true }
+async function handleSave() {
+  await wsApi.createWebsiteSite(form)
+  ElMessage.success('创建成功'); dialogVisible.value = false; fetchList()
+}
+async function handleDelete(row: WebsiteSite) {
+  await wsApi.deleteWebsiteSite(row.id)
+  ElMessage.success('删除成功'); fetchList()
+}
 </script>
